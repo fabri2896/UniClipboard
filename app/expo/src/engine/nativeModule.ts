@@ -148,6 +148,8 @@ declare class NativeUnicEngineModule extends NativeModule<NativeEvents> {
   getSmsCodeAutoCaptureEnabled?(): Promise<boolean>;
   setSmsCodeAutoCaptureEnabled?(enabled: boolean): Promise<boolean>;
   getBackgroundSyncStatus?(): Promise<string>;
+  getRootModeProbeState?(): Promise<RootModeProbeState | null>;
+  requestRootModeProbe?(enable: boolean): Promise<void>;
   updateBackgroundSyncConfig?(patchJSON: string): Promise<string>;
   requestIgnoreBatteryOptimizations?(): Promise<boolean>;
   requestOverlayPermission?(): Promise<boolean>;
@@ -307,6 +309,20 @@ async function callVoid(fn: () => Promise<void>): Promise<void> {
   }
 }
 
+export type RootModeRecoveryState = "pending" | "blocked" | "recovering" | "unavailable";
+export type RootModeProbeState =
+  | RootModeRecoveryState
+  | "app"
+  | "root"
+  | "failed-root"
+  | "failed-app";
+
+export function isRootModeRecoveryState(
+  state: RootModeProbeState | null,
+): state is RootModeRecoveryState {
+  return state === "pending" || state === "blocked" || state === "recovering" || state === "unavailable";
+}
+
 export const unicEngineNative = {
   addIncomingShareListener: (cb: () => void) => {
     if (!nativeMod) return { remove: () => {} };
@@ -324,6 +340,14 @@ export const unicEngineNative = {
       throw new EngineError({ code: "unsupported", message: "background sync status unavailable" });
     }
     return mod.getBackgroundSyncStatus();
+  }),
+  getRootModeProbeState: () => nativeMod?.getRootModeProbeState?.() ?? Promise.resolve(null),
+  requestRootModeProbe: (enable: boolean) => callVoid(() => {
+    const mod = requireMod();
+    if (!mod.requestRootModeProbe) {
+      throw new EngineError({ code: "unsupported", message: "Magisk mode unavailable" });
+    }
+    return mod.requestRootModeProbe(enable);
   }),
   updateBackgroundSyncConfig: (patch: BackgroundSyncConfigPatch) => callJSON<BackgroundSyncStatus>(() => {
     const mod = requireMod();
